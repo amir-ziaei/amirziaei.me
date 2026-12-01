@@ -7,6 +7,7 @@ import {
 
 export default [
   index('routes/home.tsx'),
+  route('cv', 'routes/cv.ts'),
   ...prefix('blog', [
     index('routes/blog.tsx'),
     route(':slug', 'routes/article.tsx'),
