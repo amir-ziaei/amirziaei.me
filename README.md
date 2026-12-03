@@ -40,15 +40,6 @@ Create a production build:
 npm run build
 ```
 
-## Deployment
-
-Deployment is fully automated by the [CI/CD](.github/workflows/ci-cd.yml) GitHub Actions workflow. Do not deploy manually.
-
-- **Pull requests:** typecheck and build. Pull requests from this repository also upload a preview version to Cloudflare that receives no production traffic.
-- **Merges to `main`:** typecheck, build, deploy to production, then a smoke test of the live URL.
-
-The workflow needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
-
 ## Styling
 
 This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
