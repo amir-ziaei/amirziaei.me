@@ -24,6 +24,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     'Content-Type': 'application/pdf',
     'Content-Disposition': 'inline; filename="Amir_Ziaei_CV.pdf"',
     'Cache-Control': 'no-cache',
+    // PDFs can't carry <link rel="canonical">, so it goes in a header. It tells
+    // search engines to index this URL rather than the GitHub Pages copy.
+    Link: '<https://amirziaei.me/cv>; rel="canonical"',
   })
   for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
     const value = upstream.headers.get(name)
