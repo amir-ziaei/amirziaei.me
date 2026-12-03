@@ -42,25 +42,12 @@ npm run build
 
 ## Deployment
 
-Deployment is done using the Wrangler CLI.
+Deployment is fully automated by the [CI/CD](.github/workflows/ci-cd.yml) GitHub Actions workflow. Do not deploy manually.
 
-To deploy directly to production:
+- **Pull requests:** typecheck and build. Pull requests from this repository also upload a preview version to Cloudflare that receives no production traffic.
+- **Merges to `main`:** typecheck, build, deploy to production, then a smoke test of the live URL.
 
-```sh
-npx wrangler deploy
-```
-
-To deploy a preview URL:
-
-```sh
-npx wrangler versions upload
-```
-
-You can then promote a version to production after verification or roll it out progressively.
-
-```sh
-npx wrangler versions deploy
-```
+The workflow needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Styling
 
