@@ -40,28 +40,6 @@ Create a production build:
 npm run build
 ```
 
-## Deployment
-
-Deployment is done using the Wrangler CLI.
-
-To deploy directly to production:
-
-```sh
-npx wrangler deploy
-```
-
-To deploy a preview URL:
-
-```sh
-npx wrangler versions upload
-```
-
-You can then promote a version to production after verification or roll it out progressively.
-
-```sh
-npx wrangler versions deploy
-```
-
 ## Styling
 
 This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
