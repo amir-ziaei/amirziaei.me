@@ -6,7 +6,7 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "start": "wrangler dev",
-    "test": "npm run build && wrangler deploy --dry-run --outdir dist-dry-run && vitest run",
+    "test": "npm run build && wrangler deploy --dry-run --outdir dist && vitest run",
     "typecheck": "react-router typegen && tsc -b"
   },
   "dependencies": {

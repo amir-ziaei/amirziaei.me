@@ -3,12 +3,12 @@ import { unstable_getMiniflareWorkerOptions } from 'wrangler'
 
 export async function startSite() {
   const githubPages = new FakeGitHubPages()
-  const telegram = new FakeTelegram()
+  const chapar = new FakeChapar()
   const { workerOptions } = unstable_getMiniflareWorkerOptions('wrangler.toml')
 
   const miniflare = new Miniflare({
     ...workerOptions,
-    modules: [{ type: 'ESModule', path: 'dist-dry-run/index.js' }],
+    modules: [{ type: 'ESModule', path: 'dist/index.js' }],
     bindings: {
       ...workerOptions.bindings,
       CHAPAR_AUTH_CLIENT_ID: 'client-id',
@@ -17,14 +17,14 @@ export async function startSite() {
     outboundService: async (request) => {
       const { hostname } = new URL(request.url)
       if (hostname === 'amir-ziaei.github.io') return githubPages.serve()
-      if (hostname === 'api.amirziaei.me') return telegram.receive(request)
+      if (hostname === 'api.amirziaei.me') return chapar.receive(request)
       return new Response(null, { status: 404 })
     },
   })
 
   return {
     githubPages,
-    telegram,
+    chapar,
     get: (path: string, headers?: Record<string, string>) =>
       miniflare.dispatchFetch(`https://amirziaei.me${path}`, { headers }),
     stop: () => miniflare.dispose(),
@@ -53,7 +53,7 @@ class FakeGitHubPages {
   }
 }
 
-class FakeTelegram {
+class FakeChapar {
   messages: string[] = []
 
   async receive(request: Request) {

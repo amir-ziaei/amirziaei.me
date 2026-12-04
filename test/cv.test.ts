@@ -61,13 +61,13 @@ test('responds with 502 when GitHub Pages is down and the CV was never served', 
   expect(response.status).toBe(502)
 })
 
-test('alerts on Telegram when GitHub Pages is down', async () => {
+test('sends an alert through Chapar when GitHub Pages is down', async () => {
   site.githubPages.goDown()
 
   await (await site.get('/cv')).text()
 
   await vi.waitFor(() =>
-    expect(site.telegram.messages).toEqual([
+    expect(site.chapar.messages).toEqual([
       expect.stringContaining('amirziaei.me/cv'),
     ]),
   )
