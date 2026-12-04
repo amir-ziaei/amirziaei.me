@@ -1,45 +1,111 @@
 import type { Route } from './+types/cv'
+import { sendAlert } from '~/lib/alert.server'
 
 // Built and published by the CV repo's CI/CD on every push to main.
 const CV_PDF_URL = 'https://amir-ziaei.github.io/cv/Amir_Ziaei_CV.pdf'
+const CV_KEY = 'cv'
+const ALERT_SENT_KEY = 'cv-alert-sent'
+const ALERT_INTERVAL_SECONDS = 10 * 60
+
+type PdfInfo = {
+  etag: string | null
+  lastModified: string | null
+  contentLength: string | null
+}
+type SavedCopyInfo = PdfInfo & { savedAt: string }
+type Pdf = { body: ReadableStream; info: PdfInfo }
 
 // Serves the CV at /cv without redirecting, so the address bar stays on this
-// domain. The PDF is streamed through, never buffered.
-//
-// Caching: Cloudflare keeps the PDF for 1 minute; browsers revalidate on every
-// visit (no-cache) and get a 304 while the ETag is unchanged.
-export async function loader({ request }: Route.LoaderArgs) {
-  const upstream = await fetch(CV_PDF_URL, {
-    cf: { cacheEverything: true, cacheTtl: 60 },
-  })
+// domain. Visitors get the copy saved in KV right away; it's refreshed from
+// GitHub Pages after the response is sent.
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const { env, ctx } = context.cloudflare
+  const saved = await env.CV.getWithMetadata<SavedCopyInfo>(CV_KEY, 'stream')
 
-  if (!upstream.ok || !upstream.body) {
+  if (saved.value && saved.metadata) {
+    ctx.waitUntil(refresh(env, saved.metadata))
+    return pdfResponse(request, saved.value, saved.metadata)
+  }
+
+  let pdf: Pdf
+  try {
+    pdf = await fetchFromGitHubPages()
+  } catch (err) {
+    ctx.waitUntil(alertOnce(env, `${err}; no saved copy, responding with 502`))
     return new Response('The CV is temporarily unavailable.', {
       status: 502,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     })
   }
+  const [body, copy] = pdf.body.tee()
+  ctx.waitUntil(save(env, copy, pdf.info))
+  return pdfResponse(request, body, pdf.info)
+}
 
+async function refresh(env: Env, current: SavedCopyInfo) {
+  let pdf: Pdf | null
+  try {
+    pdf = await fetchFromGitHubPages(current.etag)
+  } catch (err) {
+    await alertOnce(env, `${err}; serving the copy saved at ${current.savedAt}`)
+    return
+  }
+  if (pdf) await save(env, pdf.body, pdf.info)
+}
+
+async function fetchFromGitHubPages(): Promise<Pdf>
+async function fetchFromGitHubPages(ifChangedFrom: string | null): Promise<Pdf | null>
+async function fetchFromGitHubPages(ifChangedFrom?: string | null) {
+  const response = await fetch(CV_PDF_URL, {
+    headers: ifChangedFrom ? { 'If-None-Match': ifChangedFrom } : {},
+  })
+  if (response.status === 304) return null
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new Error(`GitHub Pages responded with HTTP ${response.status}`)
+  }
+  const info: PdfInfo = {
+    etag: response.headers.get('ETag'),
+    lastModified: response.headers.get('Last-Modified'),
+    contentLength: response.headers.get('Content-Length'),
+  }
+  return { body: response.body, info }
+}
+
+async function save(env: Env, pdf: ReadableStream, info: PdfInfo) {
+  const metadata: SavedCopyInfo = { ...info, savedAt: new Date().toISOString() }
+  await env.CV.put(CV_KEY, pdf, { metadata })
+}
+
+async function alertOnce(env: Env, problem: string) {
+  if (await env.CV.get(ALERT_SENT_KEY)) return
+  await sendAlert(env, `⚠️ amirziaei.me/cv: ${problem}.`)
+  await env.CV.put(ALERT_SENT_KEY, 'true', {
+    expirationTtl: ALERT_INTERVAL_SECONDS,
+  })
+}
+
+async function pdfResponse(
+  request: Request,
+  body: ReadableStream,
+  info: PdfInfo,
+) {
   const headers = new Headers({
     'Content-Type': 'application/pdf',
     'Content-Disposition': 'inline; filename="Amir_Ziaei_CV.pdf"',
+    // Browsers revalidate on every visit and get a 304 while the ETag matches.
     'Cache-Control': 'no-cache',
     // PDFs can't carry <link rel="canonical">, so it goes in a header. It tells
     // search engines to index this URL rather than the GitHub Pages copy.
     Link: '<https://amirziaei.me/cv>; rel="canonical"',
   })
-  for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
-    const value = upstream.headers.get(name)
-    if (value) headers.set(name, value)
-  }
+  if (info.etag) headers.set('ETag', info.etag)
+  if (info.lastModified) headers.set('Last-Modified', info.lastModified)
 
-  const etag = upstream.headers.get('ETag')
-  if (etag && request.headers.get('If-None-Match') === etag) {
-    // The body isn't needed; cancel it so the upstream stream is released.
-    await upstream.body.cancel()
-    headers.delete('Content-Length')
+  if (info.etag && request.headers.get('If-None-Match') === info.etag) {
+    await body.cancel()
     return new Response(null, { status: 304, headers })
   }
-
-  return new Response(upstream.body, { headers })
+  if (info.contentLength) headers.set('Content-Length', info.contentLength)
+  return new Response(body, { headers })
 }
