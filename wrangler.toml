@@ -9,3 +9,9 @@ assets = { directory = "./build/client/" }
 
 [vars]
 CHAPAR_API_URL = "https://api.amirziaei.me/chapar/v1"
+
+# The last good copy of the CV, served when GitHub Pages is down.
+# Create it with `npx wrangler kv namespace create CV_FALLBACK` and paste the id.
+[[kv_namespaces]]
+binding = "CV_FALLBACK"
+id = "REPLACE_WITH_CV_FALLBACK_NAMESPACE_ID"
