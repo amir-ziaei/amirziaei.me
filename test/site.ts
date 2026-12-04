@@ -10,7 +10,7 @@ const worker: {
 const modules = [
   worker.main,
   ...globSync('**/*.js', { cwd: 'build/server', exclude: [worker.main] }),
-].map((path) => ({ type: 'ESModule' as const, path }))
+].map(path => ({ type: 'ESModule' as const, path }))
 
 export async function startSite() {
   const githubPages = new FakeGitHubPages()

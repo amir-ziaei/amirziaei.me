@@ -54,7 +54,9 @@ async function refresh(env: Env, current: SavedCopyInfo) {
 }
 
 async function fetchFromGitHubPages(): Promise<Pdf>
-async function fetchFromGitHubPages(ifChangedFrom: string | null): Promise<Pdf | null>
+async function fetchFromGitHubPages(
+  ifChangedFrom: string | null,
+): Promise<Pdf | null>
 async function fetchFromGitHubPages(ifChangedFrom?: string | null) {
   const response = await fetch(CV_PDF_URL, {
     headers: ifChangedFrom ? { 'If-None-Match': ifChangedFrom } : {},
