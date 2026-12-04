@@ -14,7 +14,7 @@ export async function loader({ params }: Route.LoaderArgs) {
   return { article }
 }
 
-export default function Blog({ loaderData }: Route.ComponentProps) {
+export default function Article({ loaderData }: Route.ComponentProps) {
   const { article } = loaderData
   return (
     <article className="p-4">
@@ -22,9 +22,7 @@ export default function Blog({ loaderData }: Route.ComponentProps) {
         <h1 className="text-lg">{article.title}</h1>
         <span>{article.createdAt.toLocaleDateString()}</span>
       </header>
-      <main>
-        <p>{article.content}</p>
-      </main>
+      <p>{article.content}</p>
     </article>
   )
 }

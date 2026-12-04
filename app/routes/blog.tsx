@@ -16,7 +16,7 @@ export default function Blog({ loaderData }: Route.ComponentProps) {
   return (
     <>
       {articles.map(article => (
-        <article key={article.slug} className="border-b-2  px-4 py-2">
+        <article key={article.slug} className="border-b-2 px-4 py-2">
           <Link to={`/blog/${article.slug}`}>
             <div className="flex justify-between">
               <h2>{article.title}</h2>
