@@ -1,4 +1,5 @@
 import type { Route } from './+types/cv'
+import { alert } from '~/lib/alert.server'
 
 // Built and published by the CV repo's CI/CD on every push to main.
 const CV_PDF_URL = 'https://amir-ziaei.github.io/cv/Amir_Ziaei_CV.pdf'
@@ -8,16 +9,27 @@ const CV_PDF_URL = 'https://amir-ziaei.github.io/cv/Amir_Ziaei_CV.pdf'
 //
 // Caching: Cloudflare keeps the PDF for 1 minute; browsers revalidate on every
 // visit (no-cache) and get a 304 while the ETag is unchanged.
-export async function loader({ request }: Route.LoaderArgs) {
-  const upstream = await fetch(CV_PDF_URL, {
-    cf: { cacheEverything: true, cacheTtl: 60 },
-  })
+//
+// Failures are reported to Telegram via Chapar (see ~/lib/alert.server).
+export async function loader({ request, context }: Route.LoaderArgs) {
+  let upstream: Response
+  try {
+    upstream = await fetch(CV_PDF_URL, {
+      cf: { cacheEverything: true, cacheTtl: 60 },
+    })
+  } catch (err) {
+    return unavailable(context, `the request to GitHub Pages failed: ${err}`)
+  }
 
   if (!upstream.ok || !upstream.body) {
-    return new Response('The CV is temporarily unavailable.', {
-      status: 502,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    })
+    // Release the error body, if any; it isn't forwarded.
+    await upstream.body?.cancel()
+    return unavailable(
+      context,
+      upstream.ok
+        ? 'GitHub Pages returned an empty body'
+        : `GitHub Pages returned HTTP ${upstream.status} ${upstream.statusText}`.trimEnd(),
+    )
   }
 
   const headers = new Headers({
@@ -42,4 +54,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 
   return new Response(upstream.body, { headers })
+}
+
+function unavailable(context: Route.LoaderArgs['context'], reason: string) {
+  const { env, ctx } = context.cloudflare
+  ctx.waitUntil(
+    alert(env, 'cv-unavailable', `⚠️ amirziaei.me/cv is down: ${reason}.`),
+  )
+  return new Response('The CV is temporarily unavailable.', {
+    status: 502,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
 }

@@ -1,6 +1,11 @@
 workers_dev = true
 name = "amirziaei"
 compatibility_date = "2024-11-18"
+# Lets fetch() reach Chapar, another Worker on this zone (api.amirziaei.me).
+# Without it, same-zone subrequests skip Workers and go straight to the origin.
+compatibility_flags = ["global_fetch_strictly_public"]
 main = "./build/server/index.js"
 assets = { directory = "./build/client/" }
 
+[vars]
+CHAPAR_API_URL = "https://api.amirziaei.me/chapar/v1"
