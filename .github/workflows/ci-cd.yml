@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   ci:
-    name: Typecheck, lint, build & test
+    name: Typecheck, build & test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The deploy jobs only need Node and Wrangler, at the versions CI used.
