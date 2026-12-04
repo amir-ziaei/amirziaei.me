@@ -61,7 +61,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </ul>
           </nav>
         </header>
-        {children}
+        <main>{children}</main>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -90,7 +90,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
+    <div className="pt-16 p-4 container mx-auto">
       {/* Route meta isn't rendered for errors caught here, so set the title. */}
       <title>{message === '404' ? 'Page not found' : 'Error'}</title>
       <h1>{message}</h1>
@@ -100,6 +100,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           <code>{stack}</code>
         </pre>
       )}
-    </main>
+    </div>
   )
 }
