@@ -1,4 +1,5 @@
 import type { Route } from './+types/cv'
+import { cloudflareContext } from '~/context'
 import { sendAlert } from '~/lib/alert.server'
 
 // Built and published by the CV repo's CI/CD on every push to main.
@@ -19,7 +20,7 @@ type Pdf = { body: ReadableStream; info: PdfInfo }
 // domain. Visitors get the copy saved in KV right away; it's refreshed from
 // GitHub Pages after the response is sent.
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { env, ctx } = context.cloudflare
+  const { env, ctx } = context.get(cloudflareContext)
   const saved = await env.CV.getWithMetadata<SavedCopyInfo>(CV_KEY, 'stream')
 
   if (saved.value && saved.metadata) {
