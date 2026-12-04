@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { Route } from './+types/blog'
 import { articleDb } from '~/db'
+import { formatDate } from '~/lib/date'
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: 'Amir Ziaei Blog' }]
@@ -20,7 +21,9 @@ export default function Blog({ loaderData }: Route.ComponentProps) {
           <Link to={`/blog/${article.slug}`}>
             <div className="flex justify-between">
               <h2>{article.title}</h2>
-              <span>{article.createdAt.toLocaleDateString()}</span>
+              <time dateTime={article.createdAt.toISOString()}>
+                {formatDate(article.createdAt)}
+              </time>
             </div>
           </Link>
         </article>
