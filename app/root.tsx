@@ -91,6 +91,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="pt-16 p-4 container mx-auto">
+      {/* Route meta isn't rendered for errors caught here, so set the title. */}
+      <title>{message === '404' ? 'Page not found' : 'Error'}</title>
       <h1>{message}</h1>
       <p>{details}</p>
       {stack && (
