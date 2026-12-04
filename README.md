@@ -32,7 +32,8 @@ The dev server runs at http://localhost:5173 inside `workerd`, the same runtime 
 | `npm run dev`       | Dev server with HMR                                                        |
 | `npm run build`     | Production build into `build/`                                             |
 | `npm run preview`   | Build, then serve the build locally                                        |
-| `npm run typecheck` | Generate route types and type-check                                        |
+| `npm run typegen`   | Regenerate `worker-configuration.d.ts` from `wrangler.toml`                |
+| `npm run typecheck` | Check the binding types are current, generate route types, type-check      |
 | `npm test`          | Build, then run the tests in `test/` against the built Worker in Miniflare |
 
 The tests (`test/site.ts`) run the real Worker bundle and fake its outside services: GitHub Pages and the Chapar alert API.
@@ -48,7 +49,7 @@ The CV PDF is built and published to GitHub Pages by the separate CV repository.
 
 ## Configuration
 
-`wrangler.toml` holds the Worker's name, compatibility settings, the `CV` KV namespace and the `CHAPAR_API_URL` variable. The Worker also needs two secrets, set once with Wrangler:
+`wrangler.toml` holds the Worker's name, compatibility settings, the `CV` KV namespace, the `CHAPAR_API_URL` variable and the names of two required secrets. Set the secrets once with Wrangler:
 
 ```bash
 npx wrangler secret put CHAPAR_AUTH_CLIENT_ID
@@ -58,7 +59,7 @@ npx wrangler secret put CHAPAR_AUTH_CLIENT_ID
 npx wrangler secret put CHAPAR_AUTH_CLIENT_SECRET
 ```
 
-Binding types live in `worker-configuration.d.ts`; update it when you change `wrangler.toml`.
+Binding types in `worker-configuration.d.ts` are generated from `wrangler.toml`: run `npm run typegen` after changing it. Typecheck, and so CI, fails if the file is out of date.
 
 ## Deployment
 
