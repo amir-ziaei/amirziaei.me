@@ -1,6 +1,6 @@
 workers_dev = true
 name = "amirziaei"
-compatibility_date = "2024-11-18"
+compatibility_date = "2026-07-30"
 # Without it, fetch() to Chapar (a Worker on this zone) would skip the Worker.
 compatibility_flags = ["global_fetch_strictly_public"]
 main = "./workers/app.ts"
@@ -11,3 +11,7 @@ CHAPAR_API_URL = "https://api.amirziaei.me/chapar/v1"
 [[kv_namespaces]]
 binding = "CV"
 id = "a2e02b2035df4358a94bc6f7a5abeab2"
+
+# Set with `wrangler secret put`. Listed so `npm run typegen` types them.
+[secrets]
+required = ["CHAPAR_AUTH_CLIENT_ID", "CHAPAR_AUTH_CLIENT_SECRET"]
