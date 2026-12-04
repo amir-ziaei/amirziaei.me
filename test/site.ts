@@ -1,20 +1,33 @@
+import { globSync, readFileSync } from 'node:fs'
 import { Miniflare, Response, type Request } from 'miniflare'
-import { unstable_getMiniflareWorkerOptions } from 'wrangler'
+
+const worker: {
+  main: string
+  compatibility_date: string
+  compatibility_flags: string[]
+  vars: Record<string, string>
+} = JSON.parse(readFileSync('build/server/wrangler.json', 'utf8'))
+const modules = [
+  worker.main,
+  ...globSync('**/*.js', { cwd: 'build/server', exclude: [worker.main] }),
+].map((path) => ({ type: 'ESModule' as const, path }))
 
 export async function startSite() {
   const githubPages = new FakeGitHubPages()
   const chapar = new FakeChapar()
-  const { workerOptions } = unstable_getMiniflareWorkerOptions('wrangler.toml')
 
   const miniflare = new Miniflare({
-    ...workerOptions,
-    modules: [{ type: 'ESModule', path: 'dist/index.js' }],
+    rootPath: 'build/server',
+    modules,
+    compatibilityDate: worker.compatibility_date,
+    compatibilityFlags: worker.compatibility_flags,
+    kvNamespaces: ['CV'],
     bindings: {
-      ...workerOptions.bindings,
+      ...worker.vars,
       CHAPAR_AUTH_CLIENT_ID: 'client-id',
       CHAPAR_AUTH_CLIENT_SECRET: 'client-secret',
     },
-    outboundService: async (request) => {
+    outboundService: async (request: Request) => {
       const { hostname } = new URL(request.url)
       if (hostname === 'amir-ziaei.github.io') return githubPages.serve(request)
       if (hostname === 'api.amirziaei.me') return chapar.receive(request)
