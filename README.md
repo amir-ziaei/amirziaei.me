@@ -34,6 +34,8 @@ The dev server runs at http://localhost:5173 inside `workerd`, the same runtime 
 | `npm run preview`   | Build, then serve the build locally                                        |
 | `npm run typegen`   | Regenerate `worker-configuration.d.ts` from `wrangler.toml`                |
 | `npm run typecheck` | Check the binding types are current, generate route types, type-check      |
+| `npm run lint`      | Lint with Oxlint and check formatting with Prettier                        |
+| `npm run format`    | Format with Prettier and apply Oxlint fixes                                |
 | `npm test`          | Build, then run the tests in `test/` against the built Worker in Miniflare |
 
 The tests (`test/site.ts`) run the real Worker bundle and fake its outside services: GitHub Pages and the Chapar alert API.

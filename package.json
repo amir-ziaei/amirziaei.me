@@ -11,7 +11,9 @@
     "preview": "npm run build && vite preview",
     "test": "npm run build && vitest run",
     "typegen": "wrangler types --include-runtime=false",
-    "typecheck": "wrangler types --include-runtime=false --check && react-router typegen && tsc -b"
+    "typecheck": "wrangler types --include-runtime=false --check && react-router typegen && tsc -b",
+    "lint": "oxlint --deny-warnings && prettier --check .",
+    "format": "prettier --write . && oxlint --fix"
   },
   "dependencies": {
     "@amirstack/chapar": "^0.2.1",
@@ -30,6 +32,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "miniflare": "^4.20260730.0",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
