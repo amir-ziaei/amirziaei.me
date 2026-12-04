@@ -16,7 +16,7 @@ export async function startSite() {
     },
     outboundService: async (request) => {
       const { hostname } = new URL(request.url)
-      if (hostname === 'amir-ziaei.github.io') return githubPages.serve()
+      if (hostname === 'amir-ziaei.github.io') return githubPages.serve(request)
       if (hostname === 'api.amirziaei.me') return chapar.receive(request)
       return new Response(null, { status: 404 })
     },
@@ -27,12 +27,17 @@ export async function startSite() {
     chapar,
     get: (path: string, headers?: Record<string, string>) =>
       miniflare.dispatchFetch(`https://amirziaei.me${path}`, { headers }),
-    stop: () => miniflare.dispose(),
+    stop: async () => {
+      githubPages.recover()
+      await miniflare.dispose()
+    },
   }
 }
 
 class FakeGitHubPages {
   #cv: string | null = null
+  #stalled = Promise.withResolvers<void>()
+  #isStalled = false
 
   publish(cv: string) {
     this.#cv = cv
@@ -42,13 +47,24 @@ class FakeGitHubPages {
     this.#cv = null
   }
 
-  serve() {
+  stall() {
+    this.#isStalled = true
+  }
+
+  recover() {
+    this.#stalled.resolve()
+  }
+
+  async serve(request: Request) {
+    if (this.#isStalled) await this.#stalled.promise
     if (this.#cv === null) return new Response('Unavailable', { status: 503 })
+
+    const etag = `"${this.#cv}"`
+    if (request.headers.get('If-None-Match') === etag) {
+      return new Response(null, { status: 304, headers: { ETag: etag } })
+    }
     return new Response(this.#cv, {
-      headers: {
-        'Content-Type': 'application/pdf',
-        ETag: `"${this.#cv}"`,
-      },
+      headers: { 'Content-Type': 'application/pdf', ETag: etag },
     })
   }
 }

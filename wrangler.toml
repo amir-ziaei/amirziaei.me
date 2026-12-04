@@ -10,5 +10,5 @@ assets = { directory = "./build/client/" }
 CHAPAR_API_URL = "https://api.amirziaei.me/chapar/v1"
 
 [[kv_namespaces]]
-binding = "CV_FALLBACK"
+binding = "CV"
 id = "a2e02b2035df4358a94bc6f7a5abeab2"

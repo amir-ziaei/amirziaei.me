@@ -33,24 +33,33 @@ test('tells a browser that already has the CV that it is up to date', async () =
   expect(second.status).toBe(304)
 })
 
+test('serves a newly published CV on a later visit', async () => {
+  site.githubPages.publish('CV v1')
+  await visitCv()
+
+  site.githubPages.publish('CV v2')
+
+  await expectCv('CV v2')
+})
+
 test('keeps serving the CV while GitHub Pages is down', async () => {
   site.githubPages.publish('CV v1')
-  await (await site.get('/cv')).text()
+  await visitCv()
 
   site.githubPages.goDown()
 
   await expectCv('CV v1')
 })
 
-test('serves the latest CV while GitHub Pages is down', async () => {
+test('serves the CV without waiting for GitHub Pages', async () => {
   site.githubPages.publish('CV v1')
-  await (await site.get('/cv')).text()
-  site.githubPages.publish('CV v2')
-  await (await site.get('/cv')).text()
-
+  await visitCv()
   site.githubPages.goDown()
+  await expectCv('CV v1')
 
-  await expectCv('CV v2')
+  site.githubPages.stall()
+
+  expect(await visitCv()).toBe('CV v1')
 })
 
 test('responds with 502 when GitHub Pages is down and the CV was never served', async () => {
@@ -62,9 +71,11 @@ test('responds with 502 when GitHub Pages is down and the CV was never served', 
 })
 
 test('sends an alert through Chapar when GitHub Pages is down', async () => {
-  site.githubPages.goDown()
+  site.githubPages.publish('CV v1')
+  await visitCv()
 
-  await (await site.get('/cv')).text()
+  site.githubPages.goDown()
+  await visitCv()
 
   await vi.waitFor(() =>
     expect(site.chapar.messages).toEqual([
@@ -73,10 +84,10 @@ test('sends an alert through Chapar when GitHub Pages is down', async () => {
   )
 })
 
+async function visitCv() {
+  return (await site.get('/cv')).text()
+}
+
 async function expectCv(cv: string) {
-  await vi.waitFor(async () => {
-    const response = await site.get('/cv')
-    expect(response.status).toBe(200)
-    expect(await response.text()).toBe(cv)
-  })
+  await vi.waitFor(async () => expect(await visitCv()).toBe(cv))
 }
