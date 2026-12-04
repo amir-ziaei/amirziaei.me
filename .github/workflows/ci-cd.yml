@@ -21,7 +21,7 @@ env:
 
 jobs:
   ci:
-    name: Typecheck & build
+    name: Typecheck, build & test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,7 +44,7 @@ jobs:
         run: npm run build
 
       - name: Validate Worker bundle (dry run)
-        run: npx wrangler deploy --dry-run --outdir dist
+        run: npx wrangler deploy --dry-run
 
       - name: Test
         run: npx vitest run
@@ -91,7 +91,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Uploads a new version without routing production traffic to it.
-          command: versions upload --message "PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}"
+          command: versions upload --config build/server/wrangler.json --message "PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}"
 
   deploy:
     name: Deploy to production
@@ -128,7 +128,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          command: deploy --config build/server/wrangler.json
 
       - name: Smoke test
         env:
