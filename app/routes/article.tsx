@@ -3,8 +3,8 @@ import type { Route } from './+types/article'
 import { data } from 'react-router'
 import { formatDate } from '~/lib/date'
 
-export function meta({ data }: Route.MetaArgs) {
-  return [{ title: data.article.title }]
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.article.title }]
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
