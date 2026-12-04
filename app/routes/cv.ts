@@ -1,122 +1,110 @@
 import type { Route } from './+types/cv'
-import { alert } from '~/lib/alert.server'
-import { loadFallback, saveIfNew } from '~/lib/cv-fallback.server'
+import { sendAlert } from '~/lib/alert.server'
 
 // Built and published by the CV repo's CI/CD on every push to main.
 const CV_PDF_URL = 'https://amir-ziaei.github.io/cv/Amir_Ziaei_CV.pdf'
+const SAVED_COPY_KEY = 'cv'
+
+type PdfInfo = {
+  etag: string | null
+  lastModified: string | null
+  contentLength: string | null
+}
+type SavedCopyInfo = PdfInfo & { savedAt: string }
 
 // Serves the CV at /cv without redirecting, so the address bar stays on this
-// domain. The PDF is streamed through, never buffered.
-//
-// Caching: Cloudflare keeps the PDF for 1 minute; browsers revalidate on every
-// visit (no-cache) and get a 304 while the ETag is unchanged.
-//
-// Availability: every new version is also saved to KV, and that copy is served
-// when GitHub Pages is down (see ~/lib/cv-fallback.server). Failures are
-// reported to Telegram via Chapar (see ~/lib/alert.server).
+// domain. The PDF is streamed through, never buffered. Every new version is
+// saved to KV and served from there when GitHub Pages is unavailable.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env, ctx } = context.cloudflare
 
-  let upstream: Response
+  let pdf: Awaited<ReturnType<typeof fetchFromGitHubPages>>
   try {
-    upstream = await fetch(CV_PDF_URL, {
-      cf: { cacheEverything: true, cacheTtl: 60 },
-    })
+    pdf = await fetchFromGitHubPages()
   } catch (err) {
-    return serveFallback(
-      request,
-      context,
-      `the request to GitHub Pages failed: ${err}`,
-    )
+    return serveSavedCopy(request, context, String(err))
   }
 
-  if (!upstream.ok || !upstream.body) {
-    // Release the error body, if any; it isn't forwarded.
-    await upstream.body?.cancel()
-    return serveFallback(
-      request,
-      context,
-      upstream.ok
-        ? 'GitHub Pages returned an empty body'
-        : `GitHub Pages returned HTTP ${upstream.status} ${upstream.statusText}`.trimEnd(),
-    )
-  }
-
-  // One branch goes to the visitor, the other to the fallback store, which
-  // reads it only when this is a version it doesn't have yet.
-  const [body, copy] = upstream.body.tee()
-  ctx.waitUntil(saveIfNew(env.CV_FALLBACK, upstream, copy))
-
-  return respond(request, body, {
-    etag: upstream.headers.get('ETag'),
-    lastModified: upstream.headers.get('Last-Modified'),
-    contentLength: upstream.headers.get('Content-Length'),
-    source: 'origin',
-  })
+  const [body, copy] = pdf.body.tee()
+  ctx.waitUntil(saveIfNew(env.CV_FALLBACK, copy, pdf.info))
+  return pdfResponse(request, body, pdf.info, 'github-pages')
 }
 
-async function serveFallback(
+async function fetchFromGitHubPages() {
+  const response = await fetch(CV_PDF_URL, {
+    cf: { cacheEverything: true, cacheTtl: 60 },
+  })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new Error(`GitHub Pages responded with HTTP ${response.status}`)
+  }
+  const info: PdfInfo = {
+    etag: response.headers.get('ETag'),
+    lastModified: response.headers.get('Last-Modified'),
+    contentLength: response.headers.get('Content-Length'),
+  }
+  return { body: response.body, info }
+}
+
+async function saveIfNew(kv: KVNamespace, pdf: ReadableStream, info: PdfInfo) {
+  const saved = await kv.getWithMetadata<SavedCopyInfo>(SAVED_COPY_KEY, 'stream')
+  await saved.value?.cancel()
+  if (!info.etag || saved.metadata?.etag === info.etag) {
+    await pdf.cancel()
+    return
+  }
+  const metadata: SavedCopyInfo = { ...info, savedAt: new Date().toISOString() }
+  await kv.put(SAVED_COPY_KEY, pdf, { metadata })
+}
+
+async function serveSavedCopy(
   request: Request,
   context: Route.LoaderArgs['context'],
   reason: string,
 ) {
   const { env, ctx } = context.cloudflare
-  const fallback = await loadFallback(env.CV_FALLBACK)
+  const { value: pdf, metadata: info } =
+    await env.CV_FALLBACK.getWithMetadata<SavedCopyInfo>(SAVED_COPY_KEY, 'stream')
 
-  const status = fallback
-    ? `serving the saved copy from ${fallback.metadata.savedAt}`
-    : 'no saved copy to serve, visitors get a 502'
+  const outcome = info
+    ? `serving the copy saved at ${info.savedAt}`
+    : 'no saved copy, responding with 502'
   ctx.waitUntil(
-    alert(
-      env,
-      'cv-unavailable',
-      `⚠️ amirziaei.me/cv: ${reason}; ${status}.`,
-    ),
+    sendAlert(env, 'cv-unavailable', `⚠️ amirziaei.me/cv: ${reason}; ${outcome}.`),
   )
 
-  if (!fallback) {
+  if (!pdf || !info) {
     return new Response('The CV is temporarily unavailable.', {
       status: 502,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     })
   }
-  return respond(request, fallback.body, {
-    ...fallback.metadata,
-    source: 'fallback',
-  })
+  return pdfResponse(request, pdf, info, 'saved-copy')
 }
 
-async function respond(
+async function pdfResponse(
   request: Request,
   body: ReadableStream,
-  pdf: {
-    etag: string | null
-    lastModified: string | null
-    contentLength: string | null
-    // Where the PDF came from, for debugging: GitHub Pages or the KV copy.
-    source: 'origin' | 'fallback'
-  },
+  info: PdfInfo,
+  source: 'github-pages' | 'saved-copy',
 ) {
   const headers = new Headers({
     'Content-Type': 'application/pdf',
     'Content-Disposition': 'inline; filename="Amir_Ziaei_CV.pdf"',
+    // Browsers revalidate on every visit and get a 304 while the ETag matches.
     'Cache-Control': 'no-cache',
     // PDFs can't carry <link rel="canonical">, so it goes in a header. It tells
     // search engines to index this URL rather than the GitHub Pages copy.
     Link: '<https://amirziaei.me/cv>; rel="canonical"',
-    'X-CV-Source': pdf.source,
+    'X-CV-Source': source,
   })
-  if (pdf.etag) headers.set('ETag', pdf.etag)
-  if (pdf.lastModified) headers.set('Last-Modified', pdf.lastModified)
+  if (info.etag) headers.set('ETag', info.etag)
+  if (info.lastModified) headers.set('Last-Modified', info.lastModified)
 
-  if (pdf.etag && request.headers.get('If-None-Match') === pdf.etag) {
-    // The body isn't needed; cancel it so its stream is released. With the
-    // origin, this cancels only the visitor's branch: the copy can still be
-    // saved.
+  if (info.etag && request.headers.get('If-None-Match') === info.etag) {
     await body.cancel()
     return new Response(null, { status: 304, headers })
   }
-
-  if (pdf.contentLength) headers.set('Content-Length', pdf.contentLength)
+  if (info.contentLength) headers.set('Content-Length', info.contentLength)
   return new Response(body, { headers })
 }
