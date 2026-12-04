@@ -1,11 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": [
-    "tailwind.config.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "test"
-  ],
+  "include": ["vite.config.ts", "vitest.config.ts", "test"],
   "compilerOptions": {
     "composite": true,
     "strict": true,
