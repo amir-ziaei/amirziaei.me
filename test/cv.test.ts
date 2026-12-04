@@ -33,6 +33,35 @@ test('tells a browser that already has the CV that it is up to date', async () =
   expect(second.status).toBe(304)
 })
 
+test.each([
+  ['a weak ETag', (etag: string) => `W/${etag}`],
+  ['a list of ETags', (etag: string) => `"older", ${etag}`],
+  ['*', () => '*'],
+])(
+  'tells a browser that sends %s that its CV is up to date',
+  async (_, ifNoneMatch) => {
+    site.githubPages.publish('CV v1')
+    const first = await site.get('/cv')
+    await first.text()
+
+    const second = await site.get('/cv', {
+      'If-None-Match': ifNoneMatch(first.headers.get('ETag')!),
+    })
+
+    expect(second.status).toBe(304)
+  },
+)
+
+test('sends the CV to a browser whose copy is out of date', async () => {
+  site.githubPages.publish('CV v1')
+  await visitCv()
+
+  const response = await site.get('/cv', { 'If-None-Match': 'W/"older"' })
+
+  expect(response.status).toBe(200)
+  expect(await response.text()).toBe('CV v1')
+})
+
 test('serves a newly published CV on a later visit', async () => {
   site.githubPages.publish('CV v1')
   await visitCv()
