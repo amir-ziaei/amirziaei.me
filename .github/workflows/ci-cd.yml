@@ -16,14 +16,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  NODE_VERSION: 22
-
 jobs:
   ci:
     name: Typecheck, lint, build & test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The deploy jobs only need Node and Wrangler, at the versions CI used.
+    outputs:
+      node-version: ${{ steps.versions.outputs.node }}
+      wrangler-version: ${{ steps.versions.outputs.wrangler }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,11 +32,17 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Record tool versions
+        id: versions
+        run: |
+          echo "node=$(node -p 'process.versions.node')" >> "$GITHUB_OUTPUT"
+          echo "wrangler=$(node -p 'require("wrangler/package.json").version')" >> "$GITHUB_OUTPUT"
 
       - name: Typecheck
         run: npm run typecheck
@@ -67,20 +74,15 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The URL shows on the PR as a "View deployment" link.
     environment:
       name: preview
+      url: ${{ steps.upload.outputs.url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+          node-version: ${{ needs.ci.outputs.node-version }}
 
       - name: Download build output
         uses: actions/download-artifact@v4
@@ -88,13 +90,25 @@ jobs:
           name: build
           path: build/
 
+      # Uploads a new version without routing production traffic to it. The
+      # alias gives each PR a stable preview URL across pushes.
       - name: Upload preview version
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Uploads a new version without routing production traffic to it.
-          command: versions upload --config build/server/wrangler.json --message "PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}"
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_VERSION: ${{ needs.ci.outputs.wrangler-version }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npx --yes "wrangler@$WRANGLER_VERSION" versions upload \
+            --config build/server/wrangler.json \
+            --preview-alias "pr-$PR_NUMBER" \
+            --message "PR #$PR_NUMBER @ $HEAD_SHA"
+          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // .preview_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          echo "Preview: ${url:-none reported}" >> "$GITHUB_STEP_SUMMARY"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy to production
@@ -106,17 +120,10 @@ jobs:
       name: production
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+          node-version: ${{ needs.ci.outputs.node-version }}
 
       # Deploy exactly the artifact that passed CI rather than rebuilding.
       - name: Download build output
@@ -127,11 +134,15 @@ jobs:
 
       - name: Deploy with Wrangler
         id: deploy
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --config build/server/wrangler.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_VERSION: ${{ needs.ci.outputs.wrangler-version }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+        run: |
+          npx --yes "wrangler@$WRANGLER_VERSION" deploy --config build/server/wrangler.json
+          url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test
         env:

@@ -104,10 +104,22 @@ async function pdfResponse(
   if (info.etag) headers.set('ETag', info.etag)
   if (info.lastModified) headers.set('Last-Modified', info.lastModified)
 
-  if (info.etag && request.headers.get('If-None-Match') === info.etag) {
+  const ifNoneMatch = request.headers.get('If-None-Match')
+  if (info.etag && matchesETag(ifNoneMatch, info.etag)) {
     await body.cancel()
     return new Response(null, { status: 304, headers })
   }
   if (info.contentLength) headers.set('Content-Length', info.contentLength)
   return new Response(body, { headers })
+}
+
+// If-None-Match uses weak comparison and may list several ETags or be "*"
+// (RFC 9110, section 13.1.2). Cloudflare also weakens ETags when it
+// compresses a response, so browsers often send back W/"…".
+function matchesETag(ifNoneMatch: string | null, etag: string) {
+  if (!ifNoneMatch) return false
+  if (ifNoneMatch.trim() === '*') return true
+  const opaque = (tag: string) => tag.replace(/^W\//, '')
+  const sent = ifNoneMatch.match(/(?:W\/)?"[^"]*"/g) ?? []
+  return sent.some(tag => opaque(tag) === opaque(etag))
 }
