@@ -1,6 +1,6 @@
 workers_dev = true
 name = "amirziaei"
-compatibility_date = "2024-11-18"
+compatibility_date = "2026-07-30"
 # Without it, fetch() to Chapar (a Worker on this zone) would skip the Worker.
 compatibility_flags = ["global_fetch_strictly_public"]
 main = "./workers/app.ts"
