@@ -82,10 +82,12 @@ test("highlights an Article's code blocks in the server-rendered HTML", async ()
 })
 
 test('ships no highlighter in the client bundle or the Worker', () => {
-  // Shiki names its errors, and every grammar it loads declares a scopeName.
+  // Strings minifying can't remove, one for each part of Shiki: its core
+  // names its errors, every grammar declares a scopeName, every theme lists
+  // tokenColors, and both regex engines name Oniguruma in their messages.
+  const markers = ['ShikiError', 'scopeName', 'tokenColors', 'Oniguruma']
   for (const [file, content] of filesIn(inject('fixtureBuild'))) {
-    expect(content, file).not.toContain('ShikiError')
-    expect(content, file).not.toContain('scopeName')
+    for (const marker of markers) expect(content, file).not.toContain(marker)
   }
 })
 
