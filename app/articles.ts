@@ -12,6 +12,7 @@ export type ArticleSummary = {
   /** Drafts only exist in development; production builds leave them out. */
   status: 'draft' | 'published'
   publishedAt: Date
+  updatedAt?: Date
   description?: string
 }
 
@@ -25,6 +26,7 @@ const summaries: Array<ArticleSummary> = sources.map(source => ({
   title: source.title,
   status: source.status,
   publishedAt: new Date(source.publishedAt),
+  updatedAt: source.updatedAt ? new Date(source.updatedAt) : undefined,
   description: source.description,
 }))
 
