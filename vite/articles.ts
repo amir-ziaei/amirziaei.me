@@ -44,7 +44,7 @@ export function articles({
       })
       const entries = catalog(sources, mode).map(
         ({ path: file, ...metadata }) =>
-          `  { ...${JSON.stringify(metadata)}, load: () => import(${JSON.stringify(path.join(contentRoot, file))}) },`,
+          `  { ...${toJsLiteral(metadata)}, load: () => import(${toJsLiteral(path.join(contentRoot, file))}) },`,
       )
       return `export default [\n${entries.join('\n')}\n]\n`
     },
@@ -87,6 +87,27 @@ export function articles({
       server.watcher.on('change', onChange)
     },
   }
+}
+
+const unsafeCharacters: Record<string, string> = {
+  '<': '\\u003C',
+  '>': '\\u003E',
+  '/': '\\u002F',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+}
+
+/**
+ * Serializes a value as a JavaScript literal that is safe to splice into
+ * generated code, wherever the value came from. JSON escapes quotes and
+ * backslashes; this also escapes the characters that could close a `<script>`
+ * or comment, or end a line in older engines, should the code ever be inlined.
+ */
+export function toJsLiteral(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[<>/\u2028\u2029]/g,
+    character => unsafeCharacters[character],
+  )
 }
 
 /** Reads an Article's frontmatter; the catalog judges whether it is valid. */
