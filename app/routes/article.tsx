@@ -6,7 +6,14 @@ import { formatDate } from '~/lib/date'
 import type { Route } from './+types/article'
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.article.title }]
+  const article = loaderData?.article
+  return [
+    { title: article?.title },
+    article?.description && {
+      name: 'description',
+      content: article.description,
+    },
+  ].filter(Boolean)
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
@@ -29,9 +36,19 @@ export default function Article({ loaderData }: Route.ComponentProps) {
           {article.title}
           {article.status === 'draft' && <DraftBadge />}
         </h1>
-        <time dateTime={article.publishedAt.toISOString()}>
-          {formatDate(article.publishedAt)}
-        </time>
+        <div className="text-right">
+          <time dateTime={article.publishedAt.toISOString()}>
+            {formatDate(article.publishedAt)}
+          </time>
+          {article.updatedAt && (
+            <p>
+              Updated{' '}
+              <time dateTime={article.updatedAt.toISOString()}>
+                {formatDate(article.updatedAt)}
+              </time>
+            </p>
+          )}
+        </div>
       </header>
       <ArticleBody slug={article.slug} />
     </article>

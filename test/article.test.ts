@@ -21,6 +21,14 @@ test('renders an Article with its title and body', async () => {
   expect(html).toContain('<p>This is my first blog post, Internet!</p>')
 })
 
+test("describes an Article with its frontmatter's description", async () => {
+  const html = await (await site.get('/blog/hello-world')).text()
+
+  expect(html).toContain(
+    '<meta name="description" content="The first Article on this site."/>',
+  )
+})
+
 test('responds with a 404 page for an article that does not exist', async () => {
   const response = await site.get('/blog/no-such-article')
 
