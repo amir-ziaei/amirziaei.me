@@ -2,11 +2,12 @@ import { globSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import type { Plugin } from 'vite'
+import { catalog, type ArticleSource, type Mode } from './catalog.ts'
 
 // The site reaches Articles only through `virtual:articles`, which this
 // plugin generates at build time from the MDX files under the content root.
-// Deciding here which MDX modules get an import is what lets a later rule
-// (Drafts never ship) keep content out of the bundle entirely.
+// The Article catalog decides which Articles exist; only those get an import,
+// so content the catalog leaves out (Drafts in production) is never bundled.
 const id = 'virtual:articles'
 const resolvedId = '\0' + id
 
@@ -14,30 +15,30 @@ export function articles({
   root = 'content/articles',
 }: { root?: string } = {}): Plugin {
   let contentRoot = ''
+  let mode: Mode = 'production'
 
   return {
     name: 'articles',
     configResolved(config) {
       contentRoot = path.resolve(config.root, root)
+      // Only the dev server shows Drafts; every build is treated as production.
+      mode = config.command === 'serve' ? 'development' : 'production'
     },
     resolveId(source) {
       if (source === id) return resolvedId
     },
     load(loadId) {
       if (loadId !== resolvedId) return
-      const sources = globSync('*.mdx', { cwd: contentRoot }).map(file => {
+      const sources = globSync(['*.mdx', '*/index.mdx'], {
+        cwd: contentRoot,
+      }).map(file => {
         const fullPath = path.join(contentRoot, file)
         this.addWatchFile(fullPath)
-        return {
-          path: fullPath,
-          slug: path.basename(file, '.mdx'),
-          ...readMetadata(fullPath),
-        }
+        return readSource(fullPath, file.split(path.sep).join('/'))
       })
-      sources.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-      const entries = sources.map(
-        ({ path: modulePath, ...metadata }) =>
-          `  { ...${JSON.stringify(metadata)}, load: () => import(${JSON.stringify(modulePath)}) },`,
+      const entries = catalog(sources, mode).map(
+        ({ path: file, ...metadata }) =>
+          `  { ...${JSON.stringify(metadata)}, load: () => import(${JSON.stringify(path.join(contentRoot, file))}) },`,
       )
       return `export default [\n${entries.join('\n')}\n]\n`
     },
@@ -58,24 +59,19 @@ export function articles({
   }
 }
 
-// Only a minimal check for now; the Article catalog will own the full rules.
-function readMetadata(file: string) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, 'utf8'))
-  const frontmatter = match ? parseYaml(match[1]) : {}
-  const field = (name: string) => {
-    const value = frontmatter?.[name]
-    if (typeof value !== 'string' || value === '') {
-      throw new Error(`${file}: frontmatter field "${name}" is missing`)
-    }
-    return value
-  }
-  return {
-    title: field('title'),
-    status: field('status'),
-    publishedAt: field('publishedAt'),
-    description:
-      typeof frontmatter?.description === 'string'
-        ? frontmatter.description
-        : undefined,
+/** Reads an Article's frontmatter; the catalog judges whether it is valid. */
+function readSource(fullPath: string, file: string): ArticleSource {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(
+    readFileSync(fullPath, 'utf8'),
+  )
+  try {
+    return { path: file, frontmatter: match ? parseYaml(match[1]) : undefined }
+  } catch (error) {
+    throw new Error(
+      `Invalid Article content:\n  ${file}: frontmatter is not valid YAML`,
+      {
+        cause: error,
+      },
+    )
   }
 }

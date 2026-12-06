@@ -6,8 +6,9 @@ declare module 'virtual:articles' {
   const articles: Array<{
     slug: string
     title: string
-    status: string
+    status: 'draft' | 'published'
     publishedAt: string
+    updatedAt?: string
     description?: string
     load: () => Promise<{ default: MDXContent }>
   }>
