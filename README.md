@@ -38,7 +38,9 @@ The dev server runs at http://localhost:5173 inside `workerd`, the same runtime 
 | `npm run format`    | Format with Prettier and apply Oxlint fixes                                |
 | `npm test`          | Build, then run the tests in `test/` against the built Worker in Miniflare |
 
-The tests (`test/site.ts`) run the real Worker bundle and fake its outside services: GitHub Pages and the Chapar alert API.
+The tests (`test/site.ts`) run the real Worker bundle and fake its outside services: GitHub Pages and the Chapar alert API. Before the tests run, `test/global-setup.ts` also builds the site from the fixture Articles in `test/fixtures/articles` into a temporary directory, to check what a build actually ships (Drafts, for one, must leave no trace). That build never touches `build/` or what `wrangler deploy` picks up.
+
+Two environment variables exist for that: `ARTICLES_ROOT` (default `content/articles`) and `BUILD_DIRECTORY` (default `build`). `ARTICLES_ROOT` works with `npm run dev` too; to see Drafts with their "Draft" badge locally: `ARTICLES_ROOT=test/fixtures/articles npm run dev`.
 
 ## How `/cv` works
 

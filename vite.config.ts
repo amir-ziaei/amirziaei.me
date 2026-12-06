@@ -13,7 +13,8 @@ export default defineConfig({
   plugins: [
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
-    articles(),
+    // ARTICLES_ROOT builds the site from other content, e.g. test fixtures.
+    articles({ root: process.env.ARTICLES_ROOT }),
     {
       enforce: 'pre',
       ...mdx({
