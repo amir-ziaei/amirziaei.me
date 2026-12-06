@@ -9,6 +9,8 @@
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "bundler",
+    // Fixture Articles import components from their own folders.
+    "jsx": "react-jsx",
     "allowImportingTsExtensions": true
   }
 }

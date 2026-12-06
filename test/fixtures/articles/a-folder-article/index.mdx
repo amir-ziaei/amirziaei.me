@@ -1,0 +1,17 @@
+---
+title: A Folder Article
+status: published
+publishedAt: 2025-02-01
+description: A Published Article that imports files from its own folder.
+---
+
+import diagram from './diagram.png'
+import { Callout } from './callout.tsx'
+
+<Callout>Rendered by a component from the Article's own folder.</Callout>
+
+<img src={diagram} alt="A diagram from the Article's own folder" />
+
+```ts
+const greeting: string = 'highlighted at build time'
+```

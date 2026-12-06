@@ -13,6 +13,7 @@ export async function startSite(buildDirectory = 'build') {
     compatibility_date: string
     compatibility_flags: string[]
     vars: Record<string, string>
+    assets: { directory: string }
   } = JSON.parse(
     readFileSync(path.join(serverDirectory, 'wrangler.json'), 'utf8'),
   )
@@ -30,6 +31,12 @@ export async function startSite(buildDirectory = 'build') {
   const miniflare = new Miniflare({
     modules,
     modulesRoot: serverDirectory,
+    // Static assets (the client build) are served ahead of the Worker, as on
+    // Cloudflare.
+    assets: {
+      directory: path.resolve(serverDirectory, worker.assets.directory),
+      routerConfig: { has_user_worker: true },
+    },
     compatibilityDate: worker.compatibility_date,
     compatibilityFlags: worker.compatibility_flags,
     kvNamespaces: ['CV'],

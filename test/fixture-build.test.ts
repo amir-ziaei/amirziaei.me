@@ -27,6 +27,48 @@ test('serves a Published Article from the content root it was built from', async
   expect(await response.text()).toContain(`<p>${publishedMarker} content.</p>`)
 })
 
+test('serves a folder Article with the component it imports from its folder', async () => {
+  const response = await site.get('/blog/a-folder-article')
+
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain(
+    `<aside data-callout="">Rendered by a component from the Article&#x27;s own folder.</aside>`,
+  )
+})
+
+test('serves the image a folder Article imports from a hashed URL', async () => {
+  const html = await (await site.get('/blog/a-folder-article')).text()
+  const src = /<img src="([^"]+)" alt="A diagram from the Article/.exec(
+    html,
+  )?.[1]
+
+  expect(src).toMatch(/^\/assets\/diagram-[\w-]{8,}\.png$/)
+  const image = await site.get(src!)
+  expect(image.status).toBe(200)
+  expect(image.headers.get('Content-Type')).toBe('image/png')
+  expect(Buffer.from(await image.arrayBuffer())).toEqual(
+    readFileSync('test/fixtures/articles/a-folder-article/diagram.png'),
+  )
+})
+
+test("highlights an Article's code blocks in the server-rendered HTML", async () => {
+  const html = await (await site.get('/blog/a-folder-article')).text()
+
+  expect(html).toMatch(/<pre class="shiki[^"]*"/)
+  // Each token carries its own colour, so the browser needs no JavaScript.
+  expect(html).toMatch(
+    /<span style="[^"]*color:#[\dA-F]{6}[^"]*">const<\/span>/i,
+  )
+})
+
+test('ships no highlighter in the client bundle or the Worker', () => {
+  // Shiki names its errors, and every grammar it loads declares a scopeName.
+  for (const [file, content] of filesIn(inject('fixtureBuild'))) {
+    expect(content, file).not.toContain('ShikiError')
+    expect(content, file).not.toContain('scopeName')
+  }
+})
+
 test("answers a Draft's URL with the page-not-found response", async () => {
   const response = await site.get('/blog/a-draft')
 
