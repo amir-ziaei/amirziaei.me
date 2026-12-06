@@ -16,6 +16,9 @@ export function articles({
 }: { root?: string } = {}): Plugin {
   let contentRoot = ''
   let mode: Mode = 'production'
+  // The frontmatter each Article had when the list was last generated, so the
+  // dev server can tell a metadata edit from a body edit.
+  const frontmatterByFile = new Map<string, string>()
 
   return {
     name: 'articles',
@@ -29,12 +32,15 @@ export function articles({
     },
     load(loadId) {
       if (loadId !== resolvedId) return
+      frontmatterByFile.clear()
       const sources = globSync(['*.mdx', '*/index.mdx'], {
         cwd: contentRoot,
       }).map(file => {
         const fullPath = path.join(contentRoot, file)
         this.addWatchFile(fullPath)
-        return readSource(fullPath, file.split(path.sep).join('/'))
+        const source = readSource(fullPath, file.split(path.sep).join('/'))
+        frontmatterByFile.set(fullPath, JSON.stringify(source.frontmatter))
+        return source
       })
       const entries = catalog(sources, mode).map(
         ({ path: file, ...metadata }) =>
@@ -43,18 +49,42 @@ export function articles({
       return `export default [\n${entries.join('\n')}\n]\n`
     },
     configureServer(server) {
-      // A new or removed Article changes the list, so regenerate it.
-      const refresh = (file: string) => {
-        if (!file.startsWith(contentRoot) || !file.endsWith('.mdx')) return
+      const isArticle = (file: string) => {
+        const relative = path.relative(contentRoot, file)
+        return (
+          !relative.startsWith('..') &&
+          !path.isAbsolute(relative) &&
+          file.endsWith('.mdx')
+        )
+      }
+      const refresh = () => {
         for (const environment of Object.values(server.environments)) {
           const module = environment.moduleGraph.getModuleById(resolvedId)
           if (module) environment.moduleGraph.invalidateModule(module)
         }
         server.ws.send({ type: 'full-reload' })
       }
-      server.watcher.on('add', refresh)
-      server.watcher.on('unlink', refresh)
-      server.watcher.on('change', refresh)
+      // A new or removed Article changes the list, so regenerate it.
+      const onAddOrUnlink = (file: string) => {
+        if (isArticle(file)) refresh()
+      }
+      // So does an edit to an Article's frontmatter. An edit to its body is
+      // the MDX plugin's to hot-update.
+      const onChange = (file: string) => {
+        if (!isArticle(file) || !frontmatterByFile.has(file)) return
+        let frontmatter: string | undefined
+        try {
+          frontmatter = JSON.stringify(
+            readSource(file, path.relative(contentRoot, file)).frontmatter,
+          )
+        } catch {
+          // Invalid YAML: regenerate the list so the error shows.
+        }
+        if (frontmatter !== frontmatterByFile.get(file)) refresh()
+      }
+      server.watcher.on('add', onAddOrUnlink)
+      server.watcher.on('unlink', onAddOrUnlink)
+      server.watcher.on('change', onChange)
     },
   }
 }
