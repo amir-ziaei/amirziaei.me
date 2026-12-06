@@ -26,18 +26,22 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.0",
     "@cloudflare/workers-types": "^5.20261202.1",
+    "@mdx-js/rollup": "^3.1.1",
     "@react-router/dev": "^8.5.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/mdx": "^2.0.14",
     "@types/node": "^22",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "miniflare": "^4.20260730.0",
     "oxlint": "^1.96.0",
     "prettier": "^3.10.2",
+    "remark-frontmatter": "^5.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.0",
+    "yaml": "^2.9.1"
   }
 }

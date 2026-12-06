@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Route } from './+types/blog'
-import { articleDb } from '~/db'
+import { articles } from '~/articles'
 import { formatDate } from '~/lib/date'
 
 export function meta({}: Route.MetaArgs) {
@@ -8,8 +8,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({}: Route.LoaderArgs) {
-  const articles = articleDb.all()
-  return { articles }
+  return { articles: await articles.all() }
 }
 
 export default function Blog({ loaderData }: Route.ComponentProps) {
@@ -21,8 +20,8 @@ export default function Blog({ loaderData }: Route.ComponentProps) {
           <Link to={`/blog/${article.slug}`}>
             <div className="flex justify-between">
               <h2>{article.title}</h2>
-              <time dateTime={article.createdAt.toISOString()}>
-                {formatDate(article.createdAt)}
+              <time dateTime={article.publishedAt.toISOString()}>
+                {formatDate(article.publishedAt)}
               </time>
             </div>
           </Link>

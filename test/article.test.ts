@@ -11,6 +11,16 @@ afterEach(async () => {
   await site.stop()
 })
 
+test('renders an Article with its title and body', async () => {
+  const response = await site.get('/blog/hello-world')
+
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  expect(html).toContain('<title>Hello world!</title>')
+  expect(html).toContain('<h1 class="text-lg">Hello world!</h1>')
+  expect(html).toContain('<p>This is my first blog post, Internet!</p>')
+})
+
 test('responds with a 404 page for an article that does not exist', async () => {
   const response = await site.get('/blog/no-such-article')
 
