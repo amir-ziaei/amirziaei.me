@@ -149,7 +149,11 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
           npx --yes "wrangler@$WRANGLER_VERSION" deploy --config build/server/wrangler.json
-          url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          # A custom-domain target comes back as "amirziaei.me (custom domain)",
+          # not a URL: drop the annotation and add the scheme it lacks.
+          url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty
+            | sub(" \\(.*\\)$"; "")
+            | if . == "" or test("^https?://") then . else "https://" + . end' "$WRANGLER_OUTPUT_FILE_PATH")
           echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test
