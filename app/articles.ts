@@ -9,6 +9,8 @@ import sources from 'virtual:articles'
 export type ArticleSummary = {
   slug: string
   title: string
+  /** Drafts only exist in development; production builds leave them out. */
+  status: 'draft' | 'published'
   publishedAt: Date
   description?: string
 }
@@ -21,6 +23,7 @@ export type Article = ArticleSummary & {
 const summaries: Array<ArticleSummary> = sources.map(source => ({
   slug: source.slug,
   title: source.title,
+  status: source.status,
   publishedAt: new Date(source.publishedAt),
   description: source.description,
 }))
