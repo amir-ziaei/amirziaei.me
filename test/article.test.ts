@@ -18,7 +18,7 @@ test('renders an Article with its title and body', async () => {
   const html = await response.text()
   expect(html).toContain('<title>Hello world!</title>')
   expect(html).toContain('<h1 class="text-lg">Hello world!</h1>')
-  expect(html).toContain('<p>This is my first blog post, Internet!</p>')
+  expect(html).toContain('<p>This is my first Article, Internet!</p>')
 })
 
 test("describes an Article with its frontmatter's description", async () => {
