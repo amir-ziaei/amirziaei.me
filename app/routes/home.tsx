@@ -15,7 +15,7 @@ export default function Home() {
         />
         <div className="text-center">
           <h1 className="text-2xl">Amir Ziaei</h1>
-          <p>Senior Frontend Engineer @ Flo.Health</p>
+          <p>Senior Software Engineer</p>
         </div>
       </section>
     </>
