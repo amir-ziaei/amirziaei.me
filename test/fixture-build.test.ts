@@ -52,6 +52,25 @@ test('serves the image a folder Article imports from a hashed URL', async () => 
   )
 })
 
+test('lets browsers cache an imported file for good, since its URL is hashed', async () => {
+  const html = await (await site.get('/blog/a-folder-article')).text()
+  const src = /<img src="([^"]+)" alt="A diagram from the Article/.exec(
+    html,
+  )?.[1]
+
+  const image = await site.get(src!)
+  expect(image.headers.get('Cache-Control')).toBe(
+    'public, max-age=31536000, immutable',
+  )
+})
+
+test('leaves unhashed static files revalidating', async () => {
+  const icon = await site.get('/favicon.svg')
+
+  expect(icon.status).toBe(200)
+  expect(icon.headers.get('Cache-Control') ?? '').not.toContain('immutable')
+})
+
 test("highlights an Article's code blocks in the server-rendered HTML", async () => {
   const html = await (await site.get('/blog/a-folder-article')).text()
 
@@ -83,6 +102,16 @@ test("answers a Draft's URL with the page-not-found response", async () => {
 
   expect(response.status).toBe(404)
   expect(await response.text()).toContain('<title>Page not found</title>')
+})
+
+test('lists Published Articles on the Blog newest first', async () => {
+  const html = await (await site.get('/blog')).text()
+  const links = [...html.matchAll(/href="\/blog\/([^"]+)"/g)].map(
+    match => match[1],
+  )
+
+  // Published 1 March and 1 February 2025.
+  expect(links).toEqual(['a-published-article', 'a-folder-article'])
 })
 
 test('leaves Drafts off the Blog', async () => {
