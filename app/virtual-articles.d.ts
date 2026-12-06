@@ -3,14 +3,10 @@
 declare module 'virtual:articles' {
   import type { MDXContent } from 'mdx/types'
 
-  const articles: Array<{
-    slug: string
-    title: string
-    status: 'draft' | 'published'
-    publishedAt: string
-    updatedAt?: string
-    description?: string
-    load: () => Promise<{ default: MDXContent }>
-  }>
+  const articles: Array<
+    import('../vite/catalog').ArticleMetadata & {
+      load: () => Promise<{ default: MDXContent }>
+    }
+  >
   export default articles
 }

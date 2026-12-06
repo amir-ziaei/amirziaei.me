@@ -13,21 +13,26 @@ export type ArticleSource = {
 
 export type Mode = 'development' | 'production'
 
+const statuses = ['draft', 'published'] as const
+
+/** Where an Article stands: a Draft or Published. */
+export type Status = (typeof statuses)[number]
+
 const date = z.iso.date({ error: 'must be a date like 2025-01-19' })
-const line = z
+const oneLine = z
   .string()
   .min(1, 'must not be empty')
   .regex(/^[^\r\n]*$/, 'must be one line')
 
 const frontmatterSchema = z
   .strictObject({
-    title: line,
-    status: z.enum(['draft', 'published'], {
+    title: oneLine,
+    status: z.enum(statuses, {
       error: 'must be "draft" or "published"',
     }),
     publishedAt: date,
     updatedAt: date.optional(),
-    description: line.optional(),
+    description: oneLine.optional(),
   })
   // A Draft may not know its summary yet; a Published Article must.
   .refine(
@@ -38,8 +43,10 @@ const frontmatterSchema = z
 
 export type Frontmatter = z.infer<typeof frontmatterSchema>
 
-export type CatalogEntry = Frontmatter & {
-  slug: string
+/** What the site knows about an Article without its body. */
+export type ArticleMetadata = Frontmatter & { slug: string }
+
+export type CatalogEntry = ArticleMetadata & {
   /** The Article's source, as given. */
   path: string
 }

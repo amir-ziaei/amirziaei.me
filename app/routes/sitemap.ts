@@ -10,14 +10,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { origin } = new URL(request.url)
   const urls = [
     ...pages.map(page => url(origin + page)),
-    ...(await articles.all())
-      .filter(article => article.status === 'published')
-      .map(article =>
-        url(
-          `${origin}/blog/${article.slug}`,
-          article.updatedAt ?? article.publishedAt,
-        ),
+    ...(await articles.published()).map(article =>
+      url(
+        `${origin}/blog/${article.slug}`,
+        article.updatedAt ?? article.publishedAt,
       ),
+    ),
   ]
 
   return xmlResponse(

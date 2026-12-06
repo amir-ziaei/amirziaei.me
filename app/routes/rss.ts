@@ -7,15 +7,13 @@ import type { Route } from './+types/rss'
 // links to itself.
 export async function loader({ request }: Route.LoaderArgs) {
   const blog = `${new URL(request.url).origin}/blog`
-  const items = (await articles.all())
-    .filter(article => article.status === 'published')
-    .map(article => {
-      const link = escapeXml(`${blog}/${article.slug}`)
-      const description = article.description
-        ? `<description>${escapeXml(article.description)}</description>`
-        : ''
-      return `<item><title>${escapeXml(article.title)}</title><link>${link}</link><guid>${link}</guid><pubDate>${article.publishedAt.toUTCString()}</pubDate>${description}</item>`
-    })
+  const items = (await articles.published()).map(article => {
+    const link = escapeXml(`${blog}/${article.slug}`)
+    const description = article.description
+      ? `<description>${escapeXml(article.description)}</description>`
+      : ''
+    return `<item><title>${escapeXml(article.title)}</title><link>${link}</link><guid>${link}</guid><pubDate>${article.publishedAt.toUTCString()}</pubDate>${description}</item>`
+  })
 
   return xmlResponse(
     [
