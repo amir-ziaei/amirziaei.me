@@ -51,10 +51,13 @@ The dev server runs at http://localhost:5173 inside `workerd`, the same runtime 
 | `npm run lint`      | Lint with Oxlint and check formatting with Prettier                        |
 | `npm run format`    | Format with Prettier and apply Oxlint fixes                                |
 | `npm test`          | Build, then run the tests in `test/` against the built Worker in Miniflare |
+| `npm run test:e2e`  | Build, then run the browser tests in `e2e/` with Playwright                |
 
 The tests (`test/site.ts`) run the real Worker bundle and fake its outside services: GitHub Pages and the Chapar alert API. Before the tests run, `test/global-setup.ts` also builds the site from the fixture Articles in `test/fixtures/articles` into a temporary directory, to check what a build actually ships (Drafts, for one, must leave no trace). That build never touches `build/` or what `wrangler deploy` picks up.
 
 Two environment variables exist for that: `ARTICLES_ROOT` (default `content/articles`) and `BUILD_DIRECTORY` (default `build`). `ARTICLES_ROOT` works with `npm run dev` too; to see Drafts with their "Draft" badge locally: `ARTICLES_ROOT=test/fixtures/articles npm run dev`.
+
+The browser tests in `e2e/` (Playwright, headless Chromium) cover what only a browser shows: an Article hydrates without changing the server's HTML, navigating from the Blog loads an Article client-side, and the development server shows the "Draft" badge. They serve `build/` with `vite preview` and start the development server on the fixture Articles. Run `npx playwright install chromium` once first.
 
 ## How `/cv` works
 

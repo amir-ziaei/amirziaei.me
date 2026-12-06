@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["playwright.config.ts", "e2e"],
+  "compilerOptions": {
+    "composite": true,
+    "strict": true,
+    "types": ["node"],
+    // Browser tests run code in the page too.
+    "lib": ["ES2024", "DOM"],
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler"
+  }
+}

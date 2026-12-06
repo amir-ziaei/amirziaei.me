@@ -59,6 +59,14 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Hydration, client-side navigation and the dev-only Draft badge, in a
+      # real browser against the build above and the development server.
+      - name: Browser tests
+        run: npx playwright test
+
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
