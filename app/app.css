@@ -18,3 +18,9 @@
     border-color: var(--color-gray-200, currentColor);
   }
 }
+
+/* Code blocks in Articles, highlighted by Shiki at build time. */
+pre.shiki {
+  overflow-x: auto;
+  padding: 1rem;
+}

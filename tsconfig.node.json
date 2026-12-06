@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["vite.config.ts", "vitest.config.ts", "test"],
+  "include": ["vite.config.ts", "vitest.config.ts", "vite", "test"],
   "compilerOptions": {
     "composite": true,
     "strict": true,
@@ -8,6 +8,9 @@
     "lib": ["ES2024"],
     "target": "ES2022",
     "module": "ES2022",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    // Fixture Articles import components from their own folders.
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true
   }
 }

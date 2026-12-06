@@ -33,7 +33,7 @@ test('shows an article', async () => {
 
   expect(page.status).toBe(200)
   expect(page.title).toBe('Hello world!')
-  expect(page.html).toContain('This is my first blog post, Internet!')
+  expect(page.html).toContain('This is my first Article, Internet!')
 })
 
 test('responds with 404 for an article that does not exist', async () => {

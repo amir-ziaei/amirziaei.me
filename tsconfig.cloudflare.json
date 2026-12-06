@@ -6,6 +6,8 @@
     "app/**/.server/**/*",
     "app/**/.client/**/*",
     "workers/**/*",
+    // The Article catalog defines the Article metadata app/articles.ts serves.
+    "vite/catalog.ts",
     "worker-configuration.d.ts"
   ],
   "compilerOptions": {

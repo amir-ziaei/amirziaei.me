@@ -1,24 +1,42 @@
 import { globSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { Miniflare, Response, type Request } from 'miniflare'
 
-const worker: {
-  main: string
-  compatibility_date: string
-  compatibility_flags: string[]
-  vars: Record<string, string>
-} = JSON.parse(readFileSync('build/server/wrangler.json', 'utf8'))
-const modules = [
-  worker.main,
-  ...globSync('**/*.js', { cwd: 'build/server', exclude: [worker.main] }),
-].map(path => ({ type: 'ESModule' as const, path }))
+/**
+ * Starts the Worker built into `buildDirectory` in Miniflare, with fakes for
+ * the outbound services. Defaults to the production build of real content.
+ */
+export async function startSite(buildDirectory = 'build') {
+  const serverDirectory = path.join(buildDirectory, 'server')
+  const worker: {
+    main: string
+    compatibility_date: string
+    compatibility_flags: string[]
+    vars: Record<string, string>
+    assets: { directory: string }
+  } = JSON.parse(
+    readFileSync(path.join(serverDirectory, 'wrangler.json'), 'utf8'),
+  )
+  const modules = [
+    worker.main,
+    ...globSync('**/*.js', { cwd: serverDirectory, exclude: [worker.main] }),
+  ].map(file => ({
+    type: 'ESModule' as const,
+    path: path.resolve(serverDirectory, file),
+  }))
 
-export async function startSite() {
   const githubPages = new FakeGitHubPages()
   const chapar = new FakeChapar()
 
   const miniflare = new Miniflare({
-    rootPath: 'build/server',
     modules,
+    modulesRoot: serverDirectory,
+    // Static assets (the client build) are served ahead of the Worker, as on
+    // Cloudflare.
+    assets: {
+      directory: path.resolve(serverDirectory, worker.assets.directory),
+      routerConfig: { has_user_worker: true },
+    },
     compatibilityDate: worker.compatibility_date,
     compatibilityFlags: worker.compatibility_flags,
     kvNamespaces: ['CV'],
