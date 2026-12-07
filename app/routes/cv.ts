@@ -60,8 +60,6 @@ async function fetchFromGitHubPages(
 ): Promise<Pdf | null>
 async function fetchFromGitHubPages(ifChangedFrom?: string | null) {
   const response = await fetch(CV_PDF_URL, {
-    // Otherwise Cloudflare may answer from its cache and keep serving an old CV
-    // for minutes after a new one is published.
     cache: 'no-store',
     headers: ifChangedFrom ? { 'If-None-Match': ifChangedFrom } : {},
   })
