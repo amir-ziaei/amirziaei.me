@@ -60,6 +60,7 @@ async function fetchFromGitHubPages(
 ): Promise<Pdf | null>
 async function fetchFromGitHubPages(ifChangedFrom?: string | null) {
   const response = await fetch(CV_PDF_URL, {
+    cache: 'no-store',
     headers: ifChangedFrom ? { 'If-None-Match': ifChangedFrom } : {},
   })
   if (response.status === 304) return null
