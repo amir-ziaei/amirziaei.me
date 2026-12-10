@@ -2,6 +2,9 @@ import { globSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { Miniflare, Response, type Request } from 'miniflare'
 
+const origin = 'https://example.com'
+const siteUrl = 'https://site.example'
+
 /**
  * Starts the Worker built into `buildDirectory` in Miniflare, with fakes for
  * the outbound services. Defaults to the production build of real content.
@@ -25,8 +28,9 @@ export async function startSite(buildDirectory = 'build') {
     path: path.resolve(serverDirectory, file),
   }))
 
+  const chapar = new URL(worker.vars.CHAPAR_API_URL)
   const githubPages = new FakeGitHubPages()
-  const chapar = new FakeChapar()
+  const fakeChapar = new FakeChapar()
 
   const miniflare = new Miniflare({
     modules,
@@ -42,22 +46,29 @@ export async function startSite(buildDirectory = 'build') {
     kvNamespaces: ['CV'],
     bindings: {
       ...worker.vars,
+      SITE_URL: siteUrl,
       CHAPAR_AUTH_CLIENT_ID: 'client-id',
       CHAPAR_AUTH_CLIENT_SECRET: 'client-secret',
     },
     outboundService: async (request: Request) => {
       const { hostname } = new URL(request.url)
       if (hostname === 'amir-ziaei.github.io') return githubPages.serve(request)
-      if (hostname === 'api.amirziaei.me') return chapar.receive(request)
+      if (hostname === chapar.hostname) return fakeChapar.receive(request)
       return new Response(null, { status: 404 })
     },
   })
 
   return {
+    origin,
+    siteUrl,
     githubPages,
-    chapar,
+    chapar: fakeChapar,
     get: (path: string, headers?: Record<string, string>) =>
-      miniflare.dispatchFetch(`https://amirziaei.me${path}`, { headers }),
+      // Redirects are returned, not followed, so tests see what the site sends.
+      miniflare.dispatchFetch(origin + path, {
+        headers,
+        redirect: 'manual',
+      }),
     stop: async () => {
       githubPages.recover()
       await miniflare.dispose()

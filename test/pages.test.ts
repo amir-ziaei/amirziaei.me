@@ -56,6 +56,40 @@ test('marks the current section in the navigation', async () => {
   expect(page.html).toMatch(/<a aria-current="page"[^>]*href="\/blog"/)
 })
 
+test.each(['/blog/', '/blog/hello-world/', '/no-such-page/'])(
+  'redirects %s to the same URL without the trailing slash',
+  async path => {
+    const response = await site.get(path)
+
+    expect(response.status).toBe(308)
+    expect(response.headers.get('Location')).toBe(path.slice(0, -1))
+  },
+)
+
+test('keeps the query string when removing the trailing slash', async () => {
+  const response = await site.get('/blog/?page=2')
+
+  expect(response.status).toBe(308)
+  expect(response.headers.get('Location')).toBe('/blog?page=2')
+})
+
+test('keeps the trailing-slash redirect on this site', async () => {
+  const response = await site.get('//evil.com/')
+  const target = new URL(response.headers.get('Location')!, site.origin)
+
+  expect(response.status).toBe(308)
+  expect(target.origin).toBe(site.origin)
+})
+
+test('redirects the speed-up talk to its slides', async () => {
+  const response = await site.get('/talks/speed-up')
+
+  expect(response.status).toBe(302)
+  expect(response.headers.get('Location')).toBe(
+    'https://slides.com/amirziaei/speed-up-or-lose-out',
+  )
+})
+
 async function visit(path: string) {
   const response = await site.get(path)
   const html = await response.text()

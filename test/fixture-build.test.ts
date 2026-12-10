@@ -127,7 +127,7 @@ test('leaves Drafts off the Blog', async () => {
 test('leaves Drafts out of the RSS feed', async () => {
   const feed = await (await site.get('/blog/rss.xml')).text()
 
-  expect(feed).toContain('https://amirziaei.me/blog/a-published-article')
+  expect(feed).toContain(`${site.origin}/blog/a-published-article`)
   expect(feed).not.toContain('a-draft')
   expect(feed).not.toContain('A Draft')
 })
@@ -136,7 +136,7 @@ test('leaves Drafts out of the sitemap, dating Articles by their last update', a
   const { urlset } = parseXml(await (await site.get('/sitemap.xml')).text())
 
   expect(urlset.url).toContainEqual({
-    loc: 'https://amirziaei.me/blog/a-published-article',
+    loc: `${site.origin}/blog/a-published-article`,
     lastmod: '2025-03-15',
   })
   expect(JSON.stringify(urlset)).not.toContain('a-draft')

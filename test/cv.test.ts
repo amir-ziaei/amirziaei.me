@@ -21,6 +21,19 @@ test('serves the CV published on GitHub Pages', async () => {
   expect(await response.text()).toBe('CV v1')
 })
 
+test.each(['/cv', '/CV'])(
+  'names the configured site URL as the canonical CV when requested at %s',
+  async path => {
+    site.githubPages.publish('CV v1')
+
+    const response = await site.get(path)
+
+    expect(response.headers.get('Link')).toBe(
+      `<${site.siteUrl}/cv>; rel="canonical"`,
+    )
+  },
+)
+
 test('tells a browser that already has the CV that it is up to date', async () => {
   site.githubPages.publish('CV v1')
   const first = await site.get('/cv')
@@ -108,7 +121,7 @@ test('sends an alert through Chapar when GitHub Pages is down', async () => {
 
   await vi.waitFor(() =>
     expect(site.chapar.messages).toEqual([
-      expect.stringContaining('amirziaei.me/cv'),
+      expect.stringContaining(`${site.siteUrl}/cv`),
     ]),
   )
 })
