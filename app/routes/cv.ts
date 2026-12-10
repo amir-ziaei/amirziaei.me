@@ -21,18 +21,21 @@ type Pdf = { body: ReadableStream; info: PdfInfo }
 // GitHub Pages after the response is sent.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env, ctx } = context.get(cloudflareContext)
+  const cv = new URL('/cv', env.SITE_URL).href
   const saved = await env.CV.getWithMetadata<SavedCopyInfo>(CV_KEY, 'stream')
 
   if (saved.value && saved.metadata) {
-    ctx.waitUntil(refresh(env, saved.metadata))
-    return pdfResponse(request, saved.value, saved.metadata)
+    ctx.waitUntil(refresh(env, cv, saved.metadata))
+    return pdfResponse(request, cv, saved.value, saved.metadata)
   }
 
   let pdf: Pdf
   try {
     pdf = await fetchFromGitHubPages()
   } catch (err) {
-    ctx.waitUntil(alertOnce(env, `${err}; no saved copy, responding with 502`))
+    ctx.waitUntil(
+      alertOnce(env, cv, `${err}; no saved copy, responding with 502`),
+    )
     return new Response('The CV is temporarily unavailable.', {
       status: 502,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -40,15 +43,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const [body, copy] = pdf.body.tee()
   ctx.waitUntil(save(env, copy, pdf.info))
-  return pdfResponse(request, body, pdf.info)
+  return pdfResponse(request, cv, body, pdf.info)
 }
 
-async function refresh(env: Env, current: SavedCopyInfo) {
+async function refresh(env: Env, cv: string, current: SavedCopyInfo) {
   let pdf: Pdf | null
   try {
     pdf = await fetchFromGitHubPages(current.etag)
   } catch (err) {
-    await alertOnce(env, `${err}; serving the copy saved at ${current.savedAt}`)
+    await alertOnce(
+      env,
+      cv,
+      `${err}; serving the copy saved at ${current.savedAt}`,
+    )
     return
   }
   if (pdf) await save(env, pdf.body, pdf.info)
@@ -81,9 +88,9 @@ async function save(env: Env, pdf: ReadableStream, info: PdfInfo) {
   await env.CV.put(CV_KEY, pdf, { metadata })
 }
 
-async function alertOnce(env: Env, problem: string) {
+async function alertOnce(env: Env, cv: string, problem: string) {
   if (await env.CV.get(ALERT_SENT_KEY)) return
-  await sendAlert(env, `⚠️ amirziaei.me/cv: ${problem}.`)
+  await sendAlert(env, `⚠️ ${cv}: ${problem}.`)
   await env.CV.put(ALERT_SENT_KEY, 'true', {
     expirationTtl: ALERT_INTERVAL_SECONDS,
   })
@@ -91,6 +98,7 @@ async function alertOnce(env: Env, problem: string) {
 
 async function pdfResponse(
   request: Request,
+  cv: string,
   body: ReadableStream,
   info: PdfInfo,
 ) {
@@ -101,7 +109,7 @@ async function pdfResponse(
     'Cache-Control': 'no-cache',
     // PDFs can't carry <link rel="canonical">, so it goes in a header. It tells
     // search engines to index this URL rather than the GitHub Pages copy.
-    Link: '<https://amirziaei.me/cv>; rel="canonical"',
+    Link: `<${cv}>; rel="canonical"`,
   })
   if (info.etag) headers.set('ETag', info.etag)
   if (info.lastModified) headers.set('Last-Modified', info.lastModified)

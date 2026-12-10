@@ -12,6 +12,9 @@ workers_dev = false
 preview_urls = true
 
 [vars]
+# The site's public address. Pages that name their canonical URL use it, so a
+# preview deployment still points search engines at the live site.
+SITE_URL = "https://amirziaei.me"
 CHAPAR_API_URL = "https://api.amirziaei.me/chapar/v1"
 
 [[kv_namespaces]]
